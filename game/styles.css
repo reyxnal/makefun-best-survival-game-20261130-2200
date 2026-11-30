@@ -1,0 +1,23 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #101820; }
+body {
+  font-family: "Segoe UI", "Trebuchet MS", Verdana, sans-serif;
+  color: #f3e9c8;
+  margin: 0;
+}
+#stage { width: 1280px; }
+#game-canvas {
+  display: block;
+  width: 1280px;
+  height: 720px;
+  background: #1d2b22;
+}
+#help-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 8px 6px;
+  font-size: 14px;
+  color: #d8cfae;
+}
+#help-bar b { color: #ffd97a; }
