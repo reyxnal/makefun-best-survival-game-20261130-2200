@@ -25,6 +25,8 @@ export function createWorld() {
       size: 34 + random() * 30,
       resin: 1 + Math.floor(random() * 3),
       sway: random() * Math.PI * 2,
+      variant: Math.floor(random() * 4),
+      lean: random() * 6 - 3,
     });
   }
   for (let i = 0; i < 46; i++) {
@@ -52,6 +54,7 @@ export function createWorld() {
     day: 1,
     nightsSurvived: 0,
     wasNight: false,
+    rainTonight: false,
   };
 }
 
@@ -63,7 +66,16 @@ export function advanceClock(world, dtSeconds) {
   }
   const night = isNight(world);
   if (world.wasNight && !night) world.nightsSurvived += 1;
+  if (!world.wasNight && night) {
+    // Every third night, rain rolls over the vale and lantern light shrinks.
+    world.rainTonight = world.day % 3 === 0;
+  }
+  if (!night) world.rainTonight = false;
   world.wasNight = night;
+}
+
+export function rainActive(world) {
+  return world.rainTonight && isNight(world);
 }
 
 export function isNight(world) {
@@ -87,9 +99,20 @@ export function clockLabel(world) {
   return "Deep night";
 }
 
-export function regrowMushrooms(world, nowSeconds) {
+export function regrowMushrooms(world, nowSeconds, fireflies, dtSeconds) {
   for (const mushroom of world.mushrooms) {
-    if (!mushroom.ready && nowSeconds >= mushroom.regrowAt) mushroom.ready = true;
+    if (mushroom.ready) continue;
+    // Fireflies drifting over a patch pollinate it: regrowth runs faster,
+    // so sparing fireflies is a food investment, not just lantern fuel.
+    if (fireflies && dtSeconds) {
+      for (const fly of fireflies) {
+        if (!fly.caught && Math.hypot(fly.x - mushroom.x, fly.y - mushroom.y) < 110) {
+          mushroom.regrowAt -= dtSeconds * 2;
+          break;
+        }
+      }
+    }
+    if (nowSeconds >= mushroom.regrowAt) mushroom.ready = true;
   }
 }
 
@@ -118,12 +141,21 @@ export function nearestGatherable(world, player, maxDistance) {
 export function drawWorld(ctx, world, camera, nowSeconds) {
   ctx.fillStyle = "#3f6b3a";
   ctx.fillRect(camera.x, camera.y, 1280, 720);
-  ctx.fillStyle = "#487a41";
-  for (let i = 0; i < 14; i++) {
+  const patchColors = ["#487a41", "#3a6336", "#527f45", "#446f3e"];
+  for (let i = 0; i < 22; i++) {
     const px = camera.x + ((i * 331) % 1400) - 60;
     const py = camera.y + ((i * 197) % 800) - 40;
+    ctx.fillStyle = patchColors[i % patchColors.length];
     ctx.beginPath();
-    ctx.ellipse(px, py, 190, 90, 0.4, 0, Math.PI * 2);
+    ctx.ellipse(px, py, 120 + (i % 5) * 36, 55 + (i % 4) * 22, 0.4 + (i % 3) * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "rgba(214, 196, 120, 0.10)";
+  for (let i = 0; i < 16; i++) {
+    const px = camera.x + ((i * 521) % 1350) - 30;
+    const py = camera.y + ((i * 293) % 780) - 30;
+    ctx.beginPath();
+    ctx.ellipse(px, py, 26 + (i % 4) * 9, 9 + (i % 3) * 4, 0.2, 0, Math.PI * 2);
     ctx.fill();
   }
   drawPond(ctx, world.pond);
@@ -188,20 +220,30 @@ function drawMushroom(ctx, mushroom) {
 
 function drawTree(ctx, tree, nowSeconds) {
   const sway = Math.sin(nowSeconds * 0.8 + tree.sway) * 2;
+  const darkGreens = ["#1f5c3d", "#26543a", "#1b4f3a", "#2c5f36"];
+  const lightGreens = ["#2a7a4e", "#35845a", "#2f7d5f", "#3a8a4a"];
+  const variant = tree.variant || 0;
+  const lean = tree.lean || 0;
   ctx.fillStyle = "rgba(0,0,0,0.22)";
   ctx.beginPath();
   ctx.ellipse(tree.x + 8, tree.y + tree.size * 0.55, tree.size * 0.8, tree.size * 0.3, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#5b4128";
-  ctx.fillRect(tree.x - 5, tree.y + tree.size * 0.2, 10, tree.size * 0.55);
-  ctx.fillStyle = "#1f5c3d";
   ctx.beginPath();
-  ctx.arc(tree.x + sway, tree.y - tree.size * 0.15, tree.size * 0.72, 0, Math.PI * 2);
+  ctx.moveTo(tree.x - 5, tree.y + tree.size * 0.75);
+  ctx.lineTo(tree.x - 3 + lean, tree.y + tree.size * 0.2);
+  ctx.lineTo(tree.x + 5 + lean, tree.y + tree.size * 0.2);
+  ctx.lineTo(tree.x + 5, tree.y + tree.size * 0.75);
   ctx.fill();
-  ctx.fillStyle = "#2a7a4e";
+  ctx.fillStyle = darkGreens[variant];
   ctx.beginPath();
-  ctx.arc(tree.x - tree.size * 0.3 + sway, tree.y - tree.size * 0.35, tree.size * 0.45, 0, Math.PI * 2);
-  ctx.arc(tree.x + tree.size * 0.32 + sway, tree.y - tree.size * 0.3, tree.size * 0.42, 0, Math.PI * 2);
+  ctx.arc(tree.x + sway + lean, tree.y - tree.size * 0.15, tree.size * 0.72, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = lightGreens[variant];
+  ctx.beginPath();
+  ctx.arc(tree.x - tree.size * 0.3 + sway + lean, tree.y - tree.size * 0.35, tree.size * 0.45, 0, Math.PI * 2);
+  ctx.arc(tree.x + tree.size * 0.32 + sway + lean, tree.y - tree.size * 0.3, tree.size * (0.34 + variant * 0.05), 0, Math.PI * 2);
+  ctx.arc(tree.x + sway + lean, tree.y - tree.size * (0.5 + variant * 0.04), tree.size * 0.3, 0, Math.PI * 2);
   ctx.fill();
   if (tree.resin > 0) {
     ctx.fillStyle = "#ffb13d";

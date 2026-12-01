@@ -1,7 +1,7 @@
 // main.js — Mothlight Vale game loop: input, camera, night danger, and screenshot poses.
 
 import {
-  WORLD_WIDTH, WORLD_HEIGHT, createWorld, advanceClock, isNight,
+  WORLD_WIDTH, WORLD_HEIGHT, createWorld, advanceClock, isNight, rainActive,
   darknessAmount, regrowMushrooms, regrowResin, nearestGatherable, drawWorld,
 } from "./world.js";
 import { createPlayer, movePlayer, drainHunger, hurtPlayer, drawPlayer } from "./player.js";
@@ -35,6 +35,12 @@ function createGameState() {
     fences: [],
     campfires: [],
     particles: [],
+    pops: [],
+    biteFlash: 0,
+    lure: null,
+    trail: [],
+    trailTimer: 0,
+    boonChoice: false,
     message: "Gather resin, build a campfire, and cook before dark!",
     messageUntil: 6,
     objective: "Goal: survive the nights. Your ember-moth warns of moths.",
@@ -76,6 +82,18 @@ function updateParticles(dtSeconds) {
   state.particles = state.particles.filter((particle) => particle.life > 0);
 }
 
+function spawnPop(x, y, text, color) {
+  state.pops.push({ x, y, text, color, life: 1.1 });
+}
+
+function updatePops(dtSeconds) {
+  for (const pop of state.pops) {
+    pop.y -= dtSeconds * 34;
+    pop.life -= dtSeconds;
+  }
+  state.pops = state.pops.filter((pop) => pop.life > 0);
+}
+
 function gatherNearest() {
   const player = state.player;
   const fly = nearestFirefly(state.fireflies, player, GATHER_DISTANCE);
@@ -83,6 +101,7 @@ function gatherNearest() {
     fly.caught = true;
     player.satchel.firefly += 1;
     spawnParticles(fly.x, fly.y, "#ffe97a", 8);
+    spawnPop(fly.x, fly.y - 18, "+1 Firefly", "#ffe97a");
     playPickupSound();
     setMessage("Firefly caught! (" + player.satchel.firefly + " in satchel)");
     return;
@@ -96,15 +115,63 @@ function gatherNearest() {
     found.target.resin -= 1;
     player.satchel.resin += 1;
     spawnParticles(found.target.x, found.target.y, "#ffb13d", 8);
+    spawnPop(found.target.x, found.target.y - 20, "+1 Resin", "#ffb13d");
     setMessage("Resin gathered! (" + player.satchel.resin + " resin)");
   } else {
     found.target.ready = false;
     found.target.regrowAt = state.elapsed + 35;
     player.satchel.mushroom += 1;
     spawnParticles(found.target.x, found.target.y, "#e07a6a", 8);
+    spawnPop(found.target.x, found.target.y - 20, "+1 Mushroom", "#ff9d8a");
     setMessage("Mushroom gathered! (" + player.satchel.mushroom + " mushrooms)");
   }
   playPickupSound();
+}
+
+function throwFireflyLure() {
+  const player = state.player;
+  if (player.satchel.firefly < 1) {
+    setMessage("No firefly for a lure. Catch one first (E).");
+    return;
+  }
+  player.satchel.firefly -= 1;
+  state.lure = {
+    x: player.x + player.facingX * 260,
+    y: player.y + player.facingY * 260,
+    until: state.elapsed + 5,
+  };
+  spawnPop(state.lure.x, state.lure.y - 16, "LURE!", "#ffe97a");
+  playPickupSound();
+  setMessage("Firefly lure thrown — moths chase its light instead!");
+}
+
+function takeDawnBoon(choice) {
+  const player = state.player;
+  state.boonChoice = false;
+  if (choice === 1) {
+    player.satchel.resin += 2;
+    spawnPop(player.x, player.y - 30, "+2 Resin", "#ffb13d");
+    setMessage("Dawn boon: +2 resin. Build before dark!");
+  } else {
+    player.hunger = 100;
+    player.health = Math.min(100, player.health + 15);
+    spawnPop(player.x, player.y - 30, "Hunger restored", "#9ad67a");
+    setMessage("Dawn boon: hunger restored. Gather while you are strong!");
+  }
+  playDawnSound();
+}
+
+function feedCompanion() {
+  const player = state.player;
+  if (player.satchel.snack < 1) {
+    setMessage("No snack to share. Cook mushrooms at the campfire (3).");
+    return;
+  }
+  player.satchel.snack -= 1;
+  state.companion.fed = true;
+  spawnPop(state.companion.x, state.companion.y - 30, "♥ fed!", "#ffb3d9");
+  playEatSound();
+  setMessage("Your ember-moth glows brighter — it warns you from farther tonight.");
 }
 
 function tryShoo() {
@@ -123,12 +190,28 @@ function updateGame(dtSeconds) {
   const player = state.player;
   if (!player.alive) return;
   advanceClock(world, dtSeconds);
-  regrowMushrooms(world, state.elapsed);
+  regrowMushrooms(world, state.elapsed, state.fireflies, dtSeconds);
   regrowResin(world, dtSeconds);
   movePlayer(player, input, dtSeconds, WORLD_WIDTH, WORLD_HEIGHT);
   drainHunger(player, dtSeconds);
   updateFireflies(state.fireflies, state.elapsed);
   const night = isNight(world);
+  // At night the keeper's steps leave a fading light trail. Shadow moths
+  // follow it, so where you walk is a decision; fences break the trail.
+  state.trailTimer -= dtSeconds;
+  const moving = input.left || input.right || input.up || input.down;
+  if (night && moving && state.trailTimer <= 0) {
+    state.trail.push({ x: player.x, y: player.y, life: 4 });
+    state.trailTimer = 0.14;
+  }
+  for (const point of state.trail) point.life -= dtSeconds;
+  state.trail = state.trail.filter(function keepTrailPoint(point) {
+    if (point.life <= 0) return false;
+    for (const fence of state.fences) {
+      if (Math.hypot(fence.x - point.x, fence.y - point.y) < 38) return false;
+    }
+    return true;
+  });
   burnLanterns(state.lanterns, dtSeconds, night);
   burnCampfires(state.campfires, dtSeconds);
   restByCampfire(player, state.campfires, dtSeconds);
@@ -143,16 +226,20 @@ function updateGame(dtSeconds) {
     state.moths = [];
     if (state.dawnChimedForDay !== world.day) {
       state.dawnChimedForDay = world.day;
+      state.companion.fed = false;
+      state.boonChoice = true;
       playDawnSound();
-      setMessage("Dawn! Night " + world.nightsSurvived + " survived. Gather and rebuild.", 5);
+      setMessage("Dawn boon! Press 1: +2 resin, or 2: restore hunger.", 9);
     }
   }
+  if (state.lure && state.elapsed > state.lure.until) state.lure = null;
   state.moths = updateShadowMoths(state.moths, player, state.lanterns, state.fences, state.campfires, dtSeconds, function onBite() {
     hurtPlayer(player, 7);
+    state.biteFlash = 0.35;
     playBiteSound();
     spawnParticles(player.x, player.y, "#ff5147", 6);
     setMessage("A shadow moth bites! Shoo it (Space) or hide behind a fence.");
-  });
+  }, state.lure, state.trail);
   state.fences = state.fences.filter((fence) => fence.health > 0);
   updateEmberMothCompanion(state.companion, player, state.moths, dtSeconds);
   if (state.companion.alert && !state.companionWasAlert) {
@@ -161,13 +248,17 @@ function updateGame(dtSeconds) {
   }
   state.companionWasAlert = state.companion.alert;
   updateParticles(dtSeconds);
+  updatePops(dtSeconds);
+  state.biteFlash = Math.max(0, state.biteFlash - dtSeconds);
   if (state.elapsed > state.messageUntil) state.message = "";
   if (player.hunger < 25 && player.alive) {
     state.objective = "You are hungry! Cook mushrooms at the campfire (3), eat with F.";
+  } else if (rainActive(world)) {
+    state.objective = "Rain! Lantern light shrinks — trust campfire warmth and fences tonight.";
   } else if (night) {
     state.objective = "Night: moths hunt light. Fences and campfire warmth hold them.";
   } else {
-    state.objective = "Goal: survive the nights. Your ember-moth warns of moths.";
+    state.objective = "Fireflies pollinate mushrooms — spare some for faster food.";
   }
 }
 
@@ -194,7 +285,9 @@ function drawNightShade(camera) {
   const lights = [{ x: state.player.x, y: state.player.y, radius: 165 }];
   lights.push({ x: state.companion.x, y: state.companion.y, radius: 58 });
   for (const lantern of state.lanterns) {
-    if (lantern.fuel > 0) lights.push({ x: lantern.x, y: lantern.y - 14, radius: 240 });
+    // Rain drowns lantern light: its radius more than halves, so resin is
+    // better spent on campfire warmth and fences on a rainy night.
+    if (lantern.fuel > 0) lights.push({ x: lantern.x, y: lantern.y - 14, radius: rainActive(state.world) ? 105 : 240 });
   }
   for (const campfire of state.campfires) {
     if (campfire.fuel > 0) lights.push({ x: campfire.x, y: campfire.y - 10, radius: 215 });
@@ -229,6 +322,101 @@ function drawGatherPrompt(camera) {
   ctx.fillText(label, state.player.x - camera.x, state.player.y - camera.y - 54);
 }
 
+function drawRain() {
+  if (!rainActive(state.world)) return;
+  ctx.strokeStyle = "rgba(170, 205, 255, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 150; i++) {
+    const x = (i * 97 + state.elapsed * 260) % (VIEW_WIDTH + 80) - 40;
+    const y = (i * 61 + state.elapsed * 640) % (VIEW_HEIGHT + 60) - 30;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - 7, y + 22);
+  }
+  ctx.stroke();
+}
+
+function drawBiteFlash() {
+  if (state.biteFlash <= 0) return;
+  const alpha = Math.min(0.55, state.biteFlash * 1.4);
+  const gradient = ctx.createRadialGradient(640, 360, 240, 640, 360, 720);
+  gradient.addColorStop(0, "rgba(255,40,30,0)");
+  gradient.addColorStop(1, "rgba(255,40,30," + alpha.toFixed(3) + ")");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+}
+
+function drawMothArrows(camera) {
+  for (const moth of state.moths) {
+    const sx = moth.x - camera.x;
+    const sy = moth.y - camera.y;
+    if (sx >= 24 && sx <= VIEW_WIDTH - 24 && sy >= 24 && sy <= VIEW_HEIGHT - 24) continue;
+    const ax = Math.max(30, Math.min(VIEW_WIDTH - 30, sx));
+    const ay = Math.max(30, Math.min(VIEW_HEIGHT - 30, sy));
+    const angle = Math.atan2(sy - ay, sx - ax);
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(angle);
+    ctx.fillStyle = "#ff5147";
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(-10, -11);
+    ctx.lineTo(-4, 0);
+    ctx.lineTo(-10, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#ffb3ad";
+    ctx.font = "bold 11px Verdana, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("MOTH", ax, ay - 18);
+  }
+}
+
+function drawPops() {
+  for (const pop of state.pops) {
+    const scale = 1 + Math.max(0, pop.life - 0.7) * 0.9;
+    ctx.save();
+    ctx.translate(pop.x, pop.y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = pop.color;
+    ctx.strokeStyle = "rgba(20,14,8,0.8)";
+    ctx.lineWidth = 3;
+    ctx.font = "bold 17px Verdana, sans-serif";
+    ctx.textAlign = "center";
+    ctx.strokeText(pop.text, 0, 0);
+    ctx.fillText(pop.text, 0, 0);
+    ctx.restore();
+  }
+}
+
+function drawTrail() {
+  for (const point of state.trail) {
+    const alpha = Math.min(0.8, point.life * 0.24);
+    ctx.fillStyle = "rgba(255, 214, 110, " + alpha.toFixed(3) + ")";
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 9 + point.life * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "rgba(255, 246, 200, " + alpha.toFixed(3) + ")";
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawLure() {
+  if (!state.lure) return;
+  const pulse = 0.7 + 0.3 * Math.sin(state.elapsed * 8);
+  ctx.fillStyle = "rgba(255, 233, 122, " + (0.3 * pulse).toFixed(3) + ")";
+  ctx.beginPath();
+  ctx.arc(state.lure.x, state.lure.y, 46, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffe97a";
+  ctx.beginPath();
+  ctx.arc(state.lure.x, state.lure.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function renderGame() {
   const camera = cameraForPlayer(state.player);
   ctx.save();
@@ -238,17 +426,23 @@ function renderGame() {
   for (const campfire of state.campfires) drawCampfire(ctx, campfire, state.elapsed);
   for (const lantern of state.lanterns) drawLantern(ctx, lantern, state.elapsed);
   for (const fly of state.fireflies) if (!fly.caught) drawFirefly(ctx, fly, state.elapsed);
+  drawTrail();
   drawPlayer(ctx, state.player, state.elapsed);
   drawEmberMothCompanion(ctx, state.companion);
   for (const moth of state.moths) drawShadowMoth(ctx, moth);
+  drawLure();
   for (const particle of state.particles) {
     ctx.fillStyle = particle.color;
     ctx.beginPath();
     ctx.arc(particle.x, particle.y, 3.5, 0, Math.PI * 2);
     ctx.fill();
   }
+  drawPops();
   ctx.restore();
   drawNightShade(camera);
+  drawRain();
+  drawBiteFlash();
+  drawMothArrows(camera);
   drawGatherPrompt(camera);
   drawHud(ctx, state);
   if (!state.player.alive) drawGameOver(ctx, state);
@@ -272,6 +466,7 @@ function applyScreenshotPose(poseName) {
     y: world.camp.y - 42,
     wingPhase: 1.2,
     alert: false,
+    fed: false,
     nearestMothDistance: Infinity,
   };
   state.fences = [
@@ -280,37 +475,54 @@ function applyScreenshotPose(poseName) {
     { x: world.camp.x - 155, y: world.camp.y + 2, health: 90 },
   ];
   if (poseName === "shot-cover") {
-    world.timeOfDay = 0.66;
-    world.day = 2;
-    world.nightsSurvived = 1;
-    state.moths = [
-      { x: world.camp.x + 215, y: world.camp.y - 60, wingPhase: 1, health: 2, biteCooldown: 0, speed: 80 },
-      { x: world.camp.x - 210, y: world.camp.y - 110, wingPhase: 3, health: 2, biteCooldown: 0, speed: 80 },
-    ];
-    state.companion.alert = true;
-    state.companion.nearestMothDistance = 180;
-    state.message = "Night 2: ember-moth warning — hearth warm, fence holds!";
-    state.objective = "Cook at the fire. Lanterns draw moths — warmth and fences hold.";
-  } else if (poseName === "shot-day") {
-    world.timeOfDay = 0.3;
-    world.day = 1;
-    player.satchel = { resin: 3, mushroom: 2, firefly: 1, snack: 1 };
-    state.message = "Gather, cook at the campfire, and build before dark!";
-    state.objective = "Goal: survive the nights. Your ember-moth warns of moths.";
-  } else if (poseName === "shot-night") {
-    world.timeOfDay = 0.78;
+    world.timeOfDay = 0.7;
     world.day = 3;
     world.nightsSurvived = 2;
+    world.rainTonight = true;
+    player.health = 74;
+    player.hunger = 57;
+    player.hurtFlash = 1;
+    state.biteFlash = 0.32;
+    state.moths = [
+      { x: world.camp.x + 196, y: world.camp.y + 18, wingPhase: 1, health: 2, biteCooldown: 0, speed: 80 },
+      { x: world.camp.x - 205, y: world.camp.y - 96, wingPhase: 3, health: 2, biteCooldown: 0, speed: 80 },
+      { x: world.camp.x + 860, y: world.camp.y - 40, wingPhase: 2, health: 2, biteCooldown: 0, speed: 80 },
+    ];
+    state.companion.alert = true;
+    state.companion.fed = true;
+    state.companion.nearestMothDistance = 180;
+    state.message = "Rainy night: lanterns dim — campfire and fences hold!";
+    state.objective = "Rain! Lantern light shrinks — trust campfire warmth and fences tonight.";
+  } else if (poseName === "shot-day") {
+    world.timeOfDay = 0.3;
+    world.day = 3;
+    world.nightsSurvived = 2;
+    player.satchel = { resin: 3, mushroom: 3, firefly: 2, snack: 1 };
+    state.pops = [{ x: player.x + 26, y: player.y - 34, text: "+1 Mushroom", color: "#ff9d8a", life: 0.95 }];
+    state.message = "Gather, cook at the campfire, and build before dark!";
+    state.objective = "Rain tonight: spend resin on fire and fences, not lanterns.";
+  } else if (poseName === "shot-night") {
+    world.timeOfDay = 0.78;
+    world.day = 4;
+    world.nightsSurvived = 3;
     player.health = 58;
     player.hunger = 31;
     state.moths = [
-      { x: world.camp.x + 120, y: world.camp.y - 90, wingPhase: 2, health: 2, biteCooldown: 0, speed: 90 },
-      { x: world.camp.x - 90, y: world.camp.y - 150, wingPhase: 4, health: 2, biteCooldown: 0, speed: 90 },
-      { x: world.camp.x + 240, y: world.camp.y + 60, wingPhase: 0, health: 2, biteCooldown: 0, speed: 90 },
+      { x: world.camp.x + 205, y: world.camp.y + 34, wingPhase: 2, health: 2, biteCooldown: 0, speed: 90 },
+      { x: world.camp.x - 215, y: world.camp.y - 6, wingPhase: 4, health: 2, biteCooldown: 0, speed: 90 },
+      { x: world.camp.x + 330, y: world.camp.y - 130, wingPhase: 0, health: 2, biteCooldown: 0, speed: 90 },
+    ];
+    state.lure = { x: world.camp.x + 330, y: world.camp.y - 130, until: state.elapsed + 5 };
+    state.trail = [
+      { x: world.camp.x - 30, y: world.camp.y + 44, life: 3.6 },
+      { x: world.camp.x - 66, y: world.camp.y + 66, life: 3.1 },
+      { x: world.camp.x - 104, y: world.camp.y + 82, life: 2.6 },
+      { x: world.camp.x - 142, y: world.camp.y + 92, life: 2.1 },
+      { x: world.camp.x - 182, y: world.camp.y + 96, life: 1.6 },
     ];
     state.companion.alert = true;
     state.companion.nearestMothDistance = 120;
-    state.message = "Moths bite! Your ember-moth warned you — stay by the fire.";
+    state.message = "Fences hold! A firefly lure pulls the moths away.";
     state.objective = "Night: moths hunt light. Fences and campfire warmth hold them.";
   } else if (poseName === "shot-dawn") {
     world.timeOfDay = 0.1;
@@ -319,7 +531,9 @@ function applyScreenshotPose(poseName) {
     player.health = 74;
     player.hunger = 88;
     player.satchel = { resin: 5, mushroom: 4, firefly: 3, snack: 2 };
-    state.message = "Dawn! Night 3 survived. Cook, eat, gather, rebuild.";
+    state.pops = [{ x: player.x + 30, y: player.y - 36, text: "+1 Resin", color: "#ffb13d", life: 0.9 }];
+    state.boonChoice = true;
+    state.message = "Dawn boon! Press 1: +2 resin, or 2: restore hunger.";
     state.objective = "Each night the moths come faster. Spend resin wisely.";
   }
 }
@@ -333,6 +547,10 @@ window.addEventListener("keydown", function onKeyDown(event) {
   if (key === "d" || key === "arrowright") input.right = true;
   if (key === "w" || key === "arrowup") input.up = true;
   if (key === "s" || key === "arrowdown") input.down = true;
+  if (state.boonChoice && (key === "1" || key === "2")) {
+    takeDawnBoon(key === "1" ? 1 : 2);
+    return;
+  }
   if (state.poseMode) return;
   if (key === "e") gatherNearest();
   if (key === "1") { setMessage(craftLantern(state.player, state.lanterns)); playCraftSound(); }
@@ -340,6 +558,8 @@ window.addEventListener("keydown", function onKeyDown(event) {
   if (key === "4") { setMessage(craftCampfire(state.player, state.campfires, state.world.camp)); playCraftSound(); }
   if (key === "3") { setMessage(craftSnack(state.player, state.campfires)); playCraftSound(); }
   if (key === "f") { setMessage(eatSnack(state.player)); playEatSound(); }
+  if (key === "g") throwFireflyLure();
+  if (key === "h") feedCompanion();
   if (key === " ") { event.preventDefault(); tryShoo(); }
   if (key === "r" && !state.player.alive) state = createGameState();
 });

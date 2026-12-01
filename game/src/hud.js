@@ -54,6 +54,10 @@ function drawClockPanel(ctx, world) {
   ctx.fillStyle = "#f3e9c8";
   ctx.font = "bold 16px Verdana, sans-serif";
   ctx.fillText("Nights survived: " + world.nightsSurvived, 1040, 76);
+  const rainyTonight = world.rainTonight || world.day % 3 === 0;
+  ctx.fillStyle = rainyTonight ? "#a9c8ff" : "#ffe9b0";
+  ctx.font = "bold 14px Verdana, sans-serif";
+  ctx.fillText(rainyTonight ? "Forecast: rain tonight" : "Forecast: clear tonight", 1040, 100);
   const angle = world.timeOfDay * Math.PI * 2 - Math.PI / 2;
   ctx.strokeStyle = "#a87f4a";
   ctx.lineWidth = 3;
@@ -109,7 +113,8 @@ function drawCraftPanel(ctx, state) {
   ctx.font = "bold 14px Verdana, sans-serif";
   ctx.fillText("[1] Lantern — 2 resin + 1 firefly   [2] Fence — 2 resin", 848, 652);
   ctx.fillText("[4] Campfire — 3 resin   [3] Cook snack — 2 mushrooms", 848, 674);
-  ctx.fillText("[F] Eat snack   [Space] Shoo moth   [E] Gather", 848, 696);
+  ctx.font = "bold 13px Verdana, sans-serif";
+  ctx.fillText("[F] Eat  [Space] Shoo  [E] Gather  [G] Lure  [H] Feed moth", 848, 696);
 }
 
 function drawMessageBanner(ctx, state) {

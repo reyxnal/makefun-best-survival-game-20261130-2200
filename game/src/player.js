@@ -62,6 +62,11 @@ export function drawPlayer(ctx, player, nowSeconds) {
   const bob = Math.sin(player.walkCycle) * 2;
   const x = player.x;
   const y = player.y + bob * 0.4;
+  // Render 20% larger so the keeper reads clearly at contact-sheet size.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1.2, 1.2);
+  ctx.translate(-x, -y);
   ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.beginPath();
   ctx.ellipse(x, y + 20, 17, 6, 0, 0, Math.PI * 2);
@@ -94,4 +99,5 @@ export function drawPlayer(ctx, player, nowSeconds) {
   ctx.font = "bold 11px Verdana, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("YOU", x, y - 34);
+  ctx.restore();
 }

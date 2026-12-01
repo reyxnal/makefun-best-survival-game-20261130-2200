@@ -53,6 +53,7 @@ export function createEmberMothCompanion(player) {
     y: player.y - 34,
     wingPhase: 0,
     alert: false,
+    fed: false,
     nearestMothDistance: Infinity,
   };
 }
@@ -63,7 +64,8 @@ export function updateEmberMothCompanion(companion, player, moths, dtSeconds) {
     nearestDistance = Math.min(nearestDistance, Math.hypot(moth.x - player.x, moth.y - player.y));
   }
   companion.nearestMothDistance = nearestDistance;
-  companion.alert = nearestDistance < 300;
+  // A companion fed a snack glows brighter and warns from much farther away.
+  companion.alert = nearestDistance < (companion.fed ? 480 : 300);
   companion.wingPhase += dtSeconds * (companion.alert ? 30 : 12);
   const flutterRadius = companion.alert ? 30 : 12;
   const targetX = player.x - player.facingX * 42 + Math.sin(companion.wingPhase * 0.35) * flutterRadius;
@@ -112,7 +114,7 @@ export function spawnShadowMoth(world, player) {
   };
 }
 
-export function updateShadowMoths(moths, player, lanterns, fences, campfires, dtSeconds, onBite) {
+export function updateShadowMoths(moths, player, lanterns, fences, campfires, dtSeconds, onBite, lure, trail) {
   for (const moth of moths) {
     moth.wingPhase += dtSeconds * 14;
     moth.biteCooldown = Math.max(0, moth.biteCooldown - dtSeconds);
@@ -126,6 +128,23 @@ export function updateShadowMoths(moths, player, lanterns, fences, campfires, dt
         brightest = lantern.fuel;
         targetX = lantern.x;
         targetY = lantern.y;
+      }
+    }
+    if (lure) {
+      // A thrown firefly lure outshines everything for a few seconds.
+      targetX = lure.x;
+      targetY = lure.y;
+    } else if (trail && trail.length > 0) {
+      // Otherwise moths follow the keeper's fading light trail: the
+      // nearest glowing step pulls them along the path walked.
+      let bestTrailDistance = 520;
+      for (const point of trail) {
+        const d = Math.hypot(point.x - moth.x, point.y - moth.y);
+        if (d < bestTrailDistance) {
+          bestTrailDistance = d;
+          targetX = point.x;
+          targetY = point.y;
+        }
       }
     }
     const dx = targetX - moth.x;
@@ -179,6 +198,11 @@ export function shooNearestMoth(moths, player) {
 
 export function drawShadowMoth(ctx, moth) {
   const flap = Math.sin(moth.wingPhase) * 0.5;
+  // Render 20% larger so the threat reads clearly at contact-sheet size.
+  ctx.save();
+  ctx.translate(moth.x, moth.y);
+  ctx.scale(1.2, 1.2);
+  ctx.translate(-moth.x, -moth.y);
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
   ctx.ellipse(moth.x, moth.y + 16, 20, 6, 0, 0, Math.PI * 2);
@@ -201,4 +225,5 @@ export function drawShadowMoth(ctx, moth) {
   ctx.font = "bold 12px Verdana, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("SHADOW MOTH", moth.x, moth.y - 34);
+  ctx.restore();
 }
