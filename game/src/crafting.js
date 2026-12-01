@@ -6,7 +6,10 @@ export const RECIPES = {
   campfire: { resin: 3 },
   snack: { mushroom: 2 },
   bandage: { silk: 2 },
+  net: { silk: 3 },
 };
+
+export const NET_RADIUS = 96;
 
 export function canCraft(satchel, recipeName) {
   const recipe = RECIPES[recipeName];
@@ -87,6 +90,17 @@ export function craftBandage(player) {
   player.satchel.silk -= 2;
   player.satchel.bandage += 1;
   return "Bandage woven from moth silk. Press B to heal.";
+}
+
+export function craftNet(player, nets) {
+  if (!canCraft(player.satchel, "net")) return "Need 3 moth silk for a moth net — shoo moths for silk";
+  player.satchel.silk -= 3;
+  nets.push({
+    x: player.x + player.facingX * 72,
+    y: player.y + player.facingY * 72,
+    radius: NET_RADIUS,
+  });
+  return "Moth net strung! Moths that touch it are trapped for a few seconds.";
 }
 
 export function useBandage(player) {
@@ -215,4 +229,35 @@ export function drawFence(ctx, fence) {
   ctx.quadraticCurveTo(fence.x, fence.y - 8, fence.x + 24, fence.y + 4);
   ctx.stroke();
   ctx.restore();
+}
+
+export function drawNet(ctx, net) {
+  // A silk web strung between two posts: rings and spokes a moth can be
+  // seen caught in, large enough to read at contact-sheet size.
+  ctx.fillStyle = "rgba(0,0,0,0.22)";
+  ctx.beginPath();
+  ctx.ellipse(net.x, net.y + net.radius * 0.42, net.radius * 0.92, net.radius * 0.24, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#5b4128";
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(net.x - net.radius, net.y + net.radius * 0.5);
+  ctx.lineTo(net.x - net.radius, net.y - net.radius * 0.72);
+  ctx.moveTo(net.x + net.radius, net.y + net.radius * 0.5);
+  ctx.lineTo(net.x + net.radius, net.y - net.radius * 0.72);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(233, 224, 255, 0.92)";
+  ctx.lineWidth = 3;
+  for (let ring = 1; ring <= 3; ring++) {
+    ctx.beginPath();
+    ctx.ellipse(net.x, net.y - net.radius * 0.1, net.radius * ring * 0.3, net.radius * ring * 0.24, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  for (let spoke = 0; spoke < 8; spoke++) {
+    const angle = (spoke / 8) * Math.PI * 2;
+    ctx.moveTo(net.x, net.y - net.radius * 0.1);
+    ctx.lineTo(net.x + Math.cos(angle) * net.radius * 0.95, net.y - net.radius * 0.1 + Math.sin(angle) * net.radius * 0.76);
+  }
+  ctx.stroke();
 }

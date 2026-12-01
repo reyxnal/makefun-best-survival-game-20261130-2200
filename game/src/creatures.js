@@ -111,15 +111,32 @@ export function spawnShadowMoth(world, player) {
     wingPhase: Math.random() * Math.PI * 2,
     health: 2,
     biteCooldown: 0,
+    trappedFor: 0,
+    netCooldown: 0,
     // Later nights hunt faster: speed climbs steeply with the night number.
     speed: 64 + world.day * 12,
   };
 }
 
-export function updateShadowMoths(moths, player, lanterns, fences, campfires, dtSeconds, onBite, lure, trail) {
+export function updateShadowMoths(moths, player, lanterns, fences, campfires, dtSeconds, onBite, lure, trail, nets) {
   for (const moth of moths) {
     moth.wingPhase += dtSeconds * 14;
     moth.biteCooldown = Math.max(0, moth.biteCooldown - dtSeconds);
+    moth.trappedFor = Math.max(0, (moth.trappedFor || 0) - dtSeconds);
+    moth.netCooldown = Math.max(0, (moth.netCooldown || 0) - dtSeconds);
+    // A silk moth net traps any moth that touches it: caught moths crawl
+    // at a tenth of their speed and cannot bite until they tear free.
+    if (nets && moth.trappedFor <= 0 && moth.netCooldown <= 0) {
+      for (const net of nets) {
+        if (Math.hypot(net.x - moth.x, net.y - moth.y) < net.radius) {
+          moth.trappedFor = 3;
+          moth.netCooldown = 6;
+          break;
+        }
+      }
+    }
+    const trapped = moth.trappedFor > 0;
+    const speedScale = trapped ? 0.1 : 1;
     let targetX = player.x;
     let targetY = player.y;
     let brightest = 0;
@@ -152,8 +169,8 @@ export function updateShadowMoths(moths, player, lanterns, fences, campfires, dt
     const dx = targetX - moth.x;
     const dy = targetY - moth.y;
     const length = Math.hypot(dx, dy) || 1;
-    let nextX = moth.x + (dx / length) * moth.speed * dtSeconds;
-    let nextY = moth.y + (dy / length) * moth.speed * dtSeconds;
+    let nextX = moth.x + (dx / length) * moth.speed * speedScale * dtSeconds;
+    let nextY = moth.y + (dy / length) * moth.speed * speedScale * dtSeconds;
     for (const fence of fences) {
       if (Math.hypot(fence.x - nextX, fence.y - nextY) < 34) {
         nextX = moth.x;
@@ -167,14 +184,14 @@ export function updateShadowMoths(moths, player, lanterns, fences, campfires, dt
       if (warmthDistance < 104) {
         const pushX = (moth.x - campfire.x) / (warmthDistance || 1);
         const pushY = (moth.y - campfire.y) / (warmthDistance || 1);
-        nextX = moth.x + pushX * moth.speed * dtSeconds * 0.45;
-        nextY = moth.y + pushY * moth.speed * dtSeconds * 0.45;
+        nextX = moth.x + pushX * moth.speed * speedScale * dtSeconds * 0.45;
+        nextY = moth.y + pushY * moth.speed * speedScale * dtSeconds * 0.45;
       }
     }
     moth.x = nextX;
     moth.y = nextY;
     const playerDistance = Math.hypot(player.x - moth.x, player.y - moth.y);
-    if (playerDistance < 30 && moth.biteCooldown <= 0) {
+    if (!trapped && playerDistance < 30 && moth.biteCooldown <= 0) {
       moth.biteCooldown = 1.1;
       onBite(moth);
     }
@@ -229,5 +246,23 @@ export function drawShadowMoth(ctx, moth) {
   ctx.arc(moth.x - 4.5, moth.y - 11, 3.6, 0, Math.PI * 2);
   ctx.arc(moth.x + 4.5, moth.y - 11, 3.6, 0, Math.PI * 2);
   ctx.fill();
+  if ((moth.trappedFor || 0) > 0) {
+    // Silk strands across the wings: this moth is caught in the net.
+    ctx.strokeStyle = "rgba(233, 224, 255, 0.95)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(moth.x - 34, moth.y - 16);
+    ctx.lineTo(moth.x + 34, moth.y + 12);
+    ctx.moveTo(moth.x + 34, moth.y - 16);
+    ctx.lineTo(moth.x - 34, moth.y + 12);
+    ctx.moveTo(moth.x - 38, moth.y - 2);
+    ctx.lineTo(moth.x + 38, moth.y - 2);
+    ctx.moveTo(moth.x, moth.y - 22);
+    ctx.lineTo(moth.x, moth.y + 16);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(moth.x, moth.y - 2, 30, 18, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 }

@@ -11,7 +11,9 @@ where mushrooms become filling cooked snacks, lanterns that push back the
 night, and thorn fences that block the shadow moths. At night the moths come —
 drawn to your lantern light, biting whatever they reach — and your ember-moth
 flutters in warning while campfire warmth holds them back. Shoo a moth twice
-and it drops moth silk — weave two silk into a bandage to heal. Spend resin on
+and it drops moth silk — weave two silk into a bandage to heal, or string
+three silk into a moth net that traps moths touching it for a few seconds.
+Spend resin on
 light, walls, or the fire, eat before hunger drains your health, and survive
 as many nights as you can. Each night the moths come faster and in greater
 numbers.
@@ -30,6 +32,7 @@ in a desktop browser.
 - **F** — eat a snack
 - **Space** — shoo a shadow moth (twice shooed, it drops moth silk)
 - **5** — weave a bandage (2 moth silk)
+- **6** — string a moth net (3 moth silk; traps moths that touch it)
 - **B** — use a bandage to restore health
 - **G** — throw a firefly lure
 - **H** — feed your ember-moth a snack

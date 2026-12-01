@@ -12,8 +12,8 @@ import {
 } from "./creatures.js";
 import {
   craftLantern, craftFence, craftCampfire, craftSnack, eatSnack,
-  craftBandage, useBandage,
-  burnLanterns, burnCampfires, restByCampfire, drawLantern, drawFence, drawCampfire,
+  craftBandage, useBandage, craftNet,
+  burnLanterns, burnCampfires, restByCampfire, drawLantern, drawFence, drawCampfire, drawNet,
 } from "./crafting.js";
 import { drawHud, drawGameOver } from "./hud.js";
 import { playPickupSound, playCraftSound, playBiteSound, playShooSound, playCompanionWarningSound, playEatSound, playDawnSound } from "./audio.js";
@@ -35,6 +35,7 @@ function createGameState() {
     lanterns: [],
     fences: [],
     campfires: [],
+    nets: [],
     particles: [],
     pops: [],
     biteFlash: 0,
@@ -257,7 +258,7 @@ function updateGame(dtSeconds) {
     playBiteSound();
     spawnParticles(player.x, player.y, "#ff5147", 6);
     setMessage("A shadow moth bites! Shoo it (Space) or hide behind a fence.");
-  }, state.lure, state.trail);
+  }, state.lure, state.trail, state.nets);
   state.fences = state.fences.filter((fence) => fence.health > 0);
   updateEmberMothCompanion(state.companion, player, state.moths, dtSeconds);
   if (state.companion.alert && !state.companionWasAlert) {
@@ -427,6 +428,7 @@ function renderGame() {
   ctx.save();
   ctx.translate(-camera.x, -camera.y);
   drawWorld(ctx, state.world, camera, state.elapsed);
+  for (const net of state.nets) drawNet(ctx, net);
   for (const fence of state.fences) drawFence(ctx, fence);
   for (const campfire of state.campfires) drawCampfire(ctx, campfire, state.elapsed);
   for (const lantern of state.lanterns) drawLantern(ctx, lantern, state.elapsed);
@@ -459,83 +461,132 @@ function applyScreenshotPose(poseName) {
   state.elapsed = 40;
   const player = state.player;
   const world = state.world;
-  player.x = world.camp.x;
-  player.y = world.camp.y;
+  const camp = world.camp;
   player.health = 86;
   player.hunger = 64;
-  player.satchel = { resin: 4, mushroom: 3, firefly: 2, snack: 1, silk: 2, bandage: 1 };
-  state.lanterns = [{ x: world.camp.x + 100, y: world.camp.y - 58, fuel: 82 }];
-  state.campfires = [{ x: world.camp.x - 100, y: world.camp.y + 62, fuel: 88 }];
-  state.companion = {
-    x: world.camp.x - 52,
-    y: world.camp.y - 52,
-    wingPhase: 1.2,
-    alert: false,
-    fed: false,
-    nearestMothDistance: Infinity,
-  };
-  state.fences = [
-    { x: world.camp.x - 185, y: world.camp.y + 15, health: 90 },
-    { x: world.camp.x + 190, y: world.camp.y - 45, health: 90 },
-    { x: world.camp.x + 190, y: world.camp.y + 100, health: 90 },
-    { x: world.camp.x - 25, y: world.camp.y + 170, health: 90 },
-    { x: world.camp.x - 190, y: world.camp.y + 115, health: 90 },
-  ];
+  player.satchel = { resin: 4, mushroom: 3, firefly: 2, snack: 1, silk: 3, bandage: 1 };
+  function placeCompanion(x, y, alert, fed) {
+    state.companion = {
+      x, y,
+      wingPhase: 1.2,
+      alert: !!alert,
+      fed: !!fed,
+      nearestMothDistance: alert ? 160 : Infinity,
+    };
+  }
+  function campStructures() {
+    state.lanterns = [{ x: camp.x + 100, y: camp.y - 58, fuel: 82 }];
+    state.campfires = [{ x: camp.x - 100, y: camp.y + 62, fuel: 88 }];
+    state.fences = [
+      { x: camp.x - 185, y: camp.y + 15, health: 90 },
+      { x: camp.x + 190, y: camp.y - 45, health: 90 },
+      { x: camp.x + 190, y: camp.y + 100, health: 90 },
+      { x: camp.x - 25, y: camp.y + 170, health: 90 },
+      { x: camp.x - 190, y: camp.y + 115, health: 90 },
+    ];
+  }
+  function mothAt(x, y, wingPhase, trappedFor) {
+    return { x, y, wingPhase, health: 2, biteCooldown: 0, trappedFor: trappedFor || 0, netCooldown: 0, speed: 100 };
+  }
   if (poseName === "shot-cover") {
+    // Night at camp: a bite lands as the keeper shoos a moth off, while
+    // another moth hangs trapped in the silk net by the fence line.
     world.timeOfDay = 0.78;
     world.day = 2;
     world.nightsSurvived = 1;
+    player.x = camp.x - 30;
+    player.y = camp.y - 10;
     player.health = 72;
     player.hunger = 55;
+    campStructures();
+    state.nets = [{ x: camp.x + 255, y: camp.y - 40, radius: 96 }];
     state.moths = [
-      { x: world.camp.x + 248, y: world.camp.y - 38, wingPhase: 1, health: 2, biteCooldown: 0, speed: 100 },
-      { x: world.camp.x - 248, y: world.camp.y + 5, wingPhase: 3, health: 2, biteCooldown: 0, speed: 100 },
-      { x: world.camp.x + 35, y: world.camp.y + 232, wingPhase: 2, health: 2, biteCooldown: 0, speed: 100 },
+      mothAt(camp.x + 255, camp.y - 48, 1, 2.4),
+      mothAt(player.x + 102, player.y - 58, 4, 0),
+      mothAt(camp.x - 248, camp.y + 5, 3, 0),
+      mothAt(camp.x + 35, camp.y + 232, 2, 0),
     ];
-    state.companion.alert = true;
-    state.companion.fed = true;
-    state.companion.nearestMothDistance = 180;
+    state.moths[1].health = 1;
+    state.biteFlash = 0.32;
+    state.particles = [
+      { x: player.x + 84, y: player.y - 48, vx: 40, vy: -30, life: 0.6, color: "#ffe97a" },
+      { x: player.x + 110, y: player.y - 64, vx: 60, vy: -50, life: 0.6, color: "#ffffff" },
+      { x: player.x + 70, y: player.y - 30, vx: 20, vy: -60, life: 0.6, color: "#ff5147" },
+    ];
+    state.pops = [{ x: player.x + 104, y: player.y - 88, text: "SHOO!", color: "#ffe97a", life: 0.95 }];
+    placeCompanion(player.x - 52, player.y - 52, true, true);
     state.message = "Hold the fence line!";
   } else if (poseName === "shot-day") {
+    // Morning in the northwest forest, far from camp: resin gathering
+    // among resin pines and mushroom patches, pickup pop mid-flight.
     world.timeOfDay = 0.3;
     world.day = 3;
     world.nightsSurvived = 2;
+    player.x = 350;
+    player.y = 400;
     player.satchel = { resin: 3, mushroom: 3, firefly: 2, snack: 1, silk: 2, bandage: 1 };
-    state.pops = [{ x: player.x + 30, y: player.y - 40, text: "+1 Mushroom", color: "#ff9d8a", life: 0.95 }];
-    state.message = "Gather before dark.";
+    state.lanterns = [];
+    state.campfires = [];
+    state.fences = [];
+    state.nets = [];
+    state.moths = [];
+    state.particles = [
+      { x: 365, y: 382, vx: 30, vy: -40, life: 0.6, color: "#ffb13d" },
+      { x: 352, y: 374, vx: -20, vy: -55, life: 0.6, color: "#ffe3a1" },
+      { x: 378, y: 388, vx: 50, vy: -25, life: 0.6, color: "#ffb13d" },
+    ];
+    state.pops = [{ x: 365, y: 338, text: "+1 Resin", color: "#ffb13d", life: 0.95 }];
+    placeCompanion(player.x - 46, player.y - 44, false, false);
+    state.message = "Gather resin before dark.";
   } else if (poseName === "shot-night") {
-    world.timeOfDay = 0.8;
+    // Dusk at the pond on the vale's east side: exploration away from
+    // camp, a lantern on the shore, and the net holding a moth fast.
+    world.timeOfDay = 0.57;
     world.day = 4;
     world.nightsSurvived = 3;
-    player.health = 58;
-    player.hunger = 34;
+    player.x = 1760;
+    player.y = 1000;
+    player.health = 64;
+    player.hunger = 42;
+    state.lanterns = [{ x: 1680, y: 928, fuel: 76 }];
+    state.campfires = [];
+    state.fences = [];
+    state.nets = [{ x: 1620, y: 1085, radius: 96 }];
     state.moths = [
-      { x: world.camp.x + 248, y: world.camp.y - 38, wingPhase: 2, health: 2, biteCooldown: 0, speed: 112 },
-      { x: world.camp.x - 248, y: world.camp.y + 5, wingPhase: 4, health: 2, biteCooldown: 0, speed: 112 },
-      { x: world.camp.x + 35, y: world.camp.y + 232, wingPhase: 0, health: 2, biteCooldown: 0, speed: 112 },
-      { x: world.camp.x + 340, y: world.camp.y - 145, wingPhase: 1, health: 2, biteCooldown: 0, speed: 112 },
-      { x: world.camp.x - 340, y: world.camp.y + 125, wingPhase: 5, health: 2, biteCooldown: 0, speed: 112 },
-      { x: world.camp.x + 130, y: world.camp.y - 235, wingPhase: 3, health: 2, biteCooldown: 0, speed: 112 },
+      mothAt(1620, 1077, 2, 2.6),
+      mothAt(1495, 895, 4, 0),
+      mothAt(1855, 815, 0, 0),
     ];
-    state.lure = { x: world.camp.x + 340, y: world.camp.y - 145, until: state.elapsed + 5 };
     state.trail = [
-      { x: world.camp.x - 30, y: world.camp.y + 44, life: 3.6 },
-      { x: world.camp.x - 66, y: world.camp.y + 66, life: 3.1 },
-      { x: world.camp.x - 104, y: world.camp.y + 82, life: 2.6 },
-      { x: world.camp.x - 142, y: world.camp.y + 92, life: 2.1 },
+      { x: 1728, y: 1024, life: 3.4 },
+      { x: 1696, y: 1046, life: 2.9 },
+      { x: 1664, y: 1062, life: 2.4 },
     ];
-    state.companion.alert = true;
-    state.companion.nearestMothDistance = 120;
-    state.message = "Night 4 — moths hunt faster";
+    state.pops = [{ x: 1620, y: 990, text: "TRAPPED!", color: "#d9c8ff", life: 0.9 }];
+    placeCompanion(player.x - 50, player.y - 50, true, false);
+    state.message = "Dusk at the pond — net set.";
   } else if (poseName === "shot-dawn") {
-    world.timeOfDay = 0.1;
+    // Dawn at camp's southeast fence line: rebuilding after the night,
+    // a fresh fence just placed and the dawn boon waiting.
+    world.timeOfDay = 0.05;
     world.day = 4;
     world.nightsSurvived = 3;
+    player.x = camp.x + 105;
+    player.y = camp.y + 195;
     player.health = 74;
     player.hunger = 88;
     player.satchel = { resin: 5, mushroom: 4, firefly: 3, snack: 2, silk: 3, bandage: 1 };
-    state.pops = [{ x: player.x + 34, y: player.y - 42, text: "+1 Moth silk", color: "#d9c8ff", life: 0.9 }];
+    campStructures();
+    state.fences.push({ x: camp.x + 175, y: camp.y + 205, health: 100 });
+    state.nets = [{ x: camp.x + 255, y: camp.y - 40, radius: 96 }];
+    state.moths = [];
+    state.particles = [
+      { x: camp.x + 175, y: camp.y + 188, vx: 25, vy: -45, life: 0.6, color: "#ffe3a1" },
+      { x: camp.x + 162, y: camp.y + 196, vx: -30, vy: -35, life: 0.6, color: "#9ad67a" },
+    ];
+    state.pops = [{ x: camp.x + 175, y: camp.y + 158, text: "Fence built!", color: "#ffe3a1", life: 0.9 }];
     state.boonChoice = true;
+    placeCompanion(player.x - 48, player.y - 46, false, false);
     state.message = "Dawn boon: press 1 or 2.";
   }
 }
@@ -560,6 +611,7 @@ window.addEventListener("keydown", function onKeyDown(event) {
   if (key === "4") { setMessage(craftCampfire(state.player, state.campfires, state.world.camp)); playCraftSound(); }
   if (key === "3") { setMessage(craftSnack(state.player, state.campfires)); playCraftSound(); }
   if (key === "5") { setMessage(craftBandage(state.player)); playCraftSound(); }
+  if (key === "6") { setMessage(craftNet(state.player, state.nets)); playCraftSound(); }
   if (key === "b") { setMessage(useBandage(state.player)); playEatSound(); }
   if (key === "f") { setMessage(eatSnack(state.player)); playEatSound(); }
   if (key === "g") throwFireflyLure();

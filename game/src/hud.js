@@ -126,7 +126,7 @@ function drawCraftPanel(ctx, state) {
   ctx.fillStyle = "#f3e9c8";
   ctx.font = "bold 14px Verdana, sans-serif";
   ctx.fillText("[1] Lantern   [2] Fence   [4] Campfire", 800, 668);
-  ctx.fillText("[3] Cook snack   [5] Bandage — 2 silk   [B] Heal", 800, 688);
+  ctx.fillText("[3] Cook  [5] Bandage 2 silk  [6] Net 3 silk  [B] Heal", 800, 688);
   ctx.font = "bold 12px Verdana, sans-serif";
   ctx.fillText("[E] Gather  [Space] Shoo  [F] Eat  [G] Lure  [H] Feed", 800, 704);
 }
