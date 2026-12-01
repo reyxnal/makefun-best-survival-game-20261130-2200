@@ -8,7 +8,6 @@ export function drawHud(ctx, state) {
   drawSatchelPanel(ctx, state.player);
   drawCraftPanel(ctx, state);
   drawMessageBanner(ctx, state);
-  drawObjective(ctx, state);
 }
 
 function woodenPanel(ctx, x, y, width, height) {
@@ -22,14 +21,11 @@ function woodenPanel(ctx, x, y, width, height) {
 }
 
 function drawVitalsPanel(ctx, player) {
-  woodenPanel(ctx, 16, 14, 300, 104);
+  woodenPanel(ctx, 14, 12, 276, 88);
   ctx.textAlign = "left";
-  ctx.fillStyle = "#ffd97a";
-  ctx.font = "bold 20px Verdana, sans-serif";
-  ctx.fillText("MOTHLIGHT VALE", 30, 42);
-  drawBar(ctx, 30, 54, 260, 18, player.health / 100, "#e05a4e", "HEALTH " + Math.ceil(player.health));
+  drawBar(ctx, 26, 24, 252, 26, player.health / 100, "#e05a4e", "HEALTH " + Math.ceil(player.health));
   const hungerColor = player.hunger < 25 ? "#ff3b30" : "#f0a13d";
-  drawBar(ctx, 30, 80, 260, 18, player.hunger / 100, hungerColor, "HUNGER " + Math.ceil(player.hunger));
+  drawBar(ctx, 26, 58, 252, 26, player.hunger / 100, hungerColor, "HUNGER " + Math.ceil(player.hunger));
 }
 
 function drawBar(ctx, x, y, width, height, fraction, color, label) {
@@ -41,100 +37,107 @@ function drawBar(ctx, x, y, width, height, fraction, color, label) {
   ctx.lineWidth = 1.5;
   ctx.strokeRect(x, y, width, height);
   ctx.fillStyle = "#fff6dd";
-  ctx.font = "bold 13px Verdana, sans-serif";
-  ctx.fillText(label, x + 8, y + 14);
+  ctx.font = "bold 16px Verdana, sans-serif";
+  ctx.fillText(label, x + 10, y + 19);
 }
 
 function drawClockPanel(ctx, world) {
-  woodenPanel(ctx, 1024, 14, 240, 104);
+  woodenPanel(ctx, 1056, 12, 210, 88);
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffd97a";
-  ctx.font = "bold 22px Verdana, sans-serif";
-  ctx.fillText("Day " + world.day + " · " + clockLabel(world), 1040, 48);
-  ctx.fillStyle = "#f3e9c8";
-  ctx.font = "bold 16px Verdana, sans-serif";
-  ctx.fillText("Nights survived: " + world.nightsSurvived, 1040, 76);
+  ctx.font = "bold 21px Verdana, sans-serif";
+  ctx.fillText("Day " + world.day + " · " + clockLabel(world), 1070, 44);
   const rainyTonight = world.rainTonight || world.day % 3 === 0;
   ctx.fillStyle = rainyTonight ? "#a9c8ff" : "#ffe9b0";
-  ctx.font = "bold 14px Verdana, sans-serif";
-  ctx.fillText(rainyTonight ? "Forecast: rain tonight" : "Forecast: clear tonight", 1040, 100);
-  const angle = world.timeOfDay * Math.PI * 2 - Math.PI / 2;
-  ctx.strokeStyle = "#a87f4a";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(1216, 88, 18, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.fillStyle = world.timeOfDay > 0.5 ? "#cdd8ff" : "#ffcf5e";
-  ctx.beginPath();
-  ctx.arc(1216 + Math.cos(angle) * 12, 88 + Math.sin(angle) * 12, 5, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.font = "bold 15px Verdana, sans-serif";
+  ctx.fillText(rainyTonight ? "Rain tonight" : "Clear tonight", 1070, 72);
+  ctx.fillStyle = "#f3e9c8";
+  ctx.font = "bold 13px Verdana, sans-serif";
+  ctx.fillText("Nights survived: " + world.nightsSurvived, 1070, 92);
 }
 
 function drawSatchelPanel(ctx, player) {
-  woodenPanel(ctx, 16, 600, 430, 104);
+  woodenPanel(ctx, 14, 626, 478, 82);
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffd97a";
-  ctx.font = "bold 17px Verdana, sans-serif";
-  ctx.fillText("SATCHEL (gathered)", 30, 628);
+  ctx.font = "bold 14px Verdana, sans-serif";
+  ctx.fillText("SATCHEL", 26, 646);
   const items = [
     ["Resin", player.satchel.resin, "#ffb13d"],
-    ["Mushrooms", player.satchel.mushroom, "#e07a6a"],
+    ["Shrooms", player.satchel.mushroom, "#e07a6a"],
     ["Fireflies", player.satchel.firefly, "#ffe97a"],
-    ["Cooked snacks", player.satchel.snack, "#9ad67a"],
+    ["Snacks", player.satchel.snack, "#9ad67a"],
+    ["Silk", player.satchel.silk, "#d9c8ff"],
+    ["Bandage", player.satchel.bandage, "#ffffff"],
   ];
   items.forEach(function drawSlot(item, index) {
-    const x = 30 + index * 104;
+    const x = 26 + index * 77;
     ctx.fillStyle = "#1c140c";
     ctx.strokeStyle = "#a87f4a";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(x, 638, 92, 52, 8);
+    ctx.roundRect(x, 652, 69, 46, 8);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = item[2];
-    ctx.beginPath();
-    ctx.arc(x + 20, 658, 8, 0, Math.PI * 2);
-    ctx.fill();
+    drawSatchelIcon(ctx, index, x + 16, 668, item[2]);
     ctx.fillStyle = "#fff6dd";
     ctx.font = "bold 18px Verdana, sans-serif";
-    ctx.fillText("×" + item[1], x + 34, 665);
-    ctx.font = "bold 11px Verdana, sans-serif";
-    ctx.fillText(item[0], x + 8, 684);
+    ctx.fillText("×" + item[1], x + 30, 676);
+    ctx.font = "bold 10px Verdana, sans-serif";
+    ctx.fillText(item[0], x + 7, 692);
   });
 }
 
+function drawSatchelIcon(ctx, index, x, y, color) {
+  ctx.fillStyle = color;
+  if (index === 1) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, 9, 6, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(x - 2, y, 4, 6);
+  } else if (index === 4) {
+    ctx.fillRect(x - 7, y - 6, 14, 12);
+    ctx.strokeStyle = "#8f7fc0";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 7, y - 2);
+    ctx.lineTo(x + 7, y - 2);
+    ctx.moveTo(x - 7, y + 2);
+    ctx.lineTo(x + 7, y + 2);
+    ctx.stroke();
+  } else if (index === 5) {
+    ctx.fillRect(x - 8, y - 8, 16, 16);
+    ctx.fillStyle = "#e05a4e";
+    ctx.fillRect(x - 2, y - 6, 4, 12);
+    ctx.fillRect(x - 6, y - 2, 12, 4);
+  } else {
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function drawCraftPanel(ctx, state) {
-  woodenPanel(ctx, 834, 600, 430, 104);
+  woodenPanel(ctx, 788, 626, 478, 82);
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffd97a";
-  ctx.font = "bold 17px Verdana, sans-serif";
-  ctx.fillText("CRAFT & BUILD", 848, 628);
+  ctx.font = "bold 14px Verdana, sans-serif";
+  ctx.fillText("CRAFT & BUILD", 800, 646);
   ctx.fillStyle = "#f3e9c8";
   ctx.font = "bold 14px Verdana, sans-serif";
-  ctx.fillText("[1] Lantern — 2 resin + 1 firefly   [2] Fence — 2 resin", 848, 652);
-  ctx.fillText("[4] Campfire — 3 resin   [3] Cook snack — 2 mushrooms", 848, 674);
-  ctx.font = "bold 13px Verdana, sans-serif";
-  ctx.fillText("[F] Eat  [Space] Shoo  [E] Gather  [G] Lure  [H] Feed moth", 848, 696);
+  ctx.fillText("[1] Lantern   [2] Fence   [4] Campfire", 800, 668);
+  ctx.fillText("[3] Cook snack   [5] Bandage — 2 silk   [B] Heal", 800, 688);
+  ctx.font = "bold 12px Verdana, sans-serif";
+  ctx.fillText("[E] Gather  [Space] Shoo  [F] Eat  [G] Lure  [H] Feed", 800, 704);
 }
 
 function drawMessageBanner(ctx, state) {
   if (!state.message) return;
-  woodenPanel(ctx, 340, 14, 600, 52);
+  woodenPanel(ctx, 400, 12, 480, 46);
   ctx.textAlign = "center";
   ctx.fillStyle = "#fff6dd";
-  ctx.font = "bold 19px Verdana, sans-serif";
-  ctx.fillText(state.message, 640, 48);
-}
-
-function drawObjective(ctx, state) {
-  ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(20, 14, 8, 0.75)";
-  ctx.beginPath();
-  ctx.roundRect(390, 126, 500, 34, 8);
-  ctx.fill();
-  ctx.fillStyle = "#ffe9b0";
-  ctx.font = "bold 15px Verdana, sans-serif";
-  ctx.fillText(state.objective, 640, 148);
+  ctx.font = "bold 20px Verdana, sans-serif";
+  ctx.fillText(state.message, 640, 43);
 }
 
 export function drawGameOver(ctx, state) {

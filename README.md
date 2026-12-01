@@ -10,9 +10,11 @@ companion fluttering at your side. Before dark you craft: a campfire hearth
 where mushrooms become filling cooked snacks, lanterns that push back the
 night, and thorn fences that block the shadow moths. At night the moths come —
 drawn to your lantern light, biting whatever they reach — and your ember-moth
-flutters in warning while campfire warmth holds them back. Spend resin on
+flutters in warning while campfire warmth holds them back. Shoo a moth twice
+and it drops moth silk — weave two silk into a bandage to heal. Spend resin on
 light, walls, or the fire, eat before hunger drains your health, and survive
-as many nights as you can. Each night the moths fly faster.
+as many nights as you can. Each night the moths come faster and in greater
+numbers.
 
 ## How to play
 
@@ -26,7 +28,11 @@ in a desktop browser.
 - **4** — build or stoke the campfire hearth (3 resin to build, 1 to stoke)
 - **3** — cook a mushroom snack at the campfire (2 mushrooms)
 - **F** — eat a snack
-- **Space** — shoo a shadow moth
+- **Space** — shoo a shadow moth (twice shooed, it drops moth silk)
+- **5** — weave a bandage (2 moth silk)
+- **B** — use a bandage to restore health
+- **G** — throw a firefly lure
+- **H** — feed your ember-moth a snack
 - **R** — restart after game over
 
 ## Layout

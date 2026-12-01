@@ -5,6 +5,7 @@ export const RECIPES = {
   fence: { resin: 2 },
   campfire: { resin: 3 },
   snack: { mushroom: 2 },
+  bandage: { silk: 2 },
 };
 
 export function canCraft(satchel, recipeName) {
@@ -81,6 +82,21 @@ export function craftSnack(player, campfires) {
   return "Mushrooms cooked at the fire. Press F to eat.";
 }
 
+export function craftBandage(player) {
+  if (!canCraft(player.satchel, "bandage")) return "Need 2 moth silk for a bandage — shoo moths twice";
+  player.satchel.silk -= 2;
+  player.satchel.bandage += 1;
+  return "Bandage woven from moth silk. Press B to heal.";
+}
+
+export function useBandage(player) {
+  if (player.satchel.bandage <= 0) return "No bandage. Shoo moths for silk, then craft one (5).";
+  if (player.health >= 100) return "Health is full — save the bandage.";
+  player.satchel.bandage -= 1;
+  player.health = Math.min(100, player.health + 35);
+  return "Bandage applied. Health restored.";
+}
+
 export function eatSnack(player) {
   if (player.satchel.snack <= 0) return "No cooked snack. Cook 2 mushrooms at the campfire (3).";
   player.satchel.snack -= 1;
@@ -111,6 +127,10 @@ export function restByCampfire(player, campfires, dtSeconds) {
 }
 
 export function drawCampfire(ctx, campfire, nowSeconds) {
+  ctx.save();
+  ctx.translate(campfire.x, campfire.y);
+  ctx.scale(1.55, 1.55);
+  ctx.translate(-campfire.x, -campfire.y);
   ctx.fillStyle = "rgba(0,0,0,0.24)";
   ctx.beginPath();
   ctx.ellipse(campfire.x, campfire.y + 16, 42, 12, 0, 0, Math.PI * 2);
@@ -145,13 +165,14 @@ export function drawCampfire(ctx, campfire, nowSeconds) {
     ctx.ellipse(campfire.x + flicker * 0.4, campfire.y - 10, 9, 16, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = "#ffe2a8";
-  ctx.font = "bold 10px Verdana, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("CAMPFIRE " + Math.ceil(campfire.fuel) + "%", campfire.x, campfire.y - 44);
+  ctx.restore();
 }
 
 export function drawLantern(ctx, lantern, nowSeconds) {
+  ctx.save();
+  ctx.translate(lantern.x, lantern.y);
+  ctx.scale(1.6, 1.6);
+  ctx.translate(-lantern.x, -lantern.y);
   ctx.fillStyle = "#4a3520";
   ctx.fillRect(lantern.x - 3, lantern.y - 6, 6, 26);
   const flicker = lantern.fuel > 0 ? 0.85 + 0.15 * Math.sin(nowSeconds * 7 + lantern.x) : 0;
@@ -165,13 +186,14 @@ export function drawLantern(ctx, lantern, nowSeconds) {
   ctx.fillRect(lantern.x - 8, lantern.y - 24, 16, 18);
   ctx.fillStyle = "#3a2c1c";
   ctx.fillRect(lantern.x - 10, lantern.y - 28, 20, 5);
-  ctx.fillStyle = "#ffe9b0";
-  ctx.font = "bold 10px Verdana, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("LANTERN " + Math.ceil(lantern.fuel) + "%", lantern.x, lantern.y - 34);
+  ctx.restore();
 }
 
 export function drawFence(ctx, fence) {
+  ctx.save();
+  ctx.translate(fence.x, fence.y);
+  ctx.scale(1.5, 1.5);
+  ctx.translate(-fence.x, -fence.y);
   ctx.strokeStyle = "#4d3820";
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -192,8 +214,5 @@ export function drawFence(ctx, fence) {
   ctx.moveTo(fence.x - 24, fence.y + 4);
   ctx.quadraticCurveTo(fence.x, fence.y - 8, fence.x + 24, fence.y + 4);
   ctx.stroke();
-  ctx.fillStyle = "#cfe8b8";
-  ctx.font = "bold 10px Verdana, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("THORN FENCE", fence.x, fence.y - 24);
+  ctx.restore();
 }

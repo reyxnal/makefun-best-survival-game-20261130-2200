@@ -14,7 +14,7 @@ export function createPlayer(camp) {
     hunger: 82,
     hurtFlash: 0,
     shooCooldown: 0,
-    satchel: { resin: 0, mushroom: 0, firefly: 0, snack: 0 },
+    satchel: { resin: 0, mushroom: 0, firefly: 0, snack: 0, silk: 0, bandage: 0 },
     alive: true,
   };
 }
@@ -62,10 +62,10 @@ export function drawPlayer(ctx, player, nowSeconds) {
   const bob = Math.sin(player.walkCycle) * 2;
   const x = player.x;
   const y = player.y + bob * 0.4;
-  // Render 20% larger so the keeper reads clearly at contact-sheet size.
+  // Rendered large so the keeper dominates the frame at contact-sheet size.
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(1.2, 1.2);
+  ctx.scale(1.65, 1.65);
   ctx.translate(-x, -y);
   ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.beginPath();
@@ -95,9 +95,5 @@ export function drawPlayer(ctx, player, nowSeconds) {
   ctx.strokeStyle = "#5b4128";
   ctx.lineWidth = 2;
   ctx.strokeRect(x + 10, y + 2, 9, 11);
-  ctx.fillStyle = "#ffd97a";
-  ctx.font = "bold 11px Verdana, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("YOU", x, y - 34);
   ctx.restore();
 }

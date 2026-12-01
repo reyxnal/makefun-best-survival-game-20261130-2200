@@ -196,25 +196,25 @@ function drawPond(ctx, pond) {
 function drawCampClearing(ctx, camp) {
   ctx.fillStyle = "#8a6f47";
   ctx.beginPath();
-  ctx.ellipse(camp.x, camp.y, 150, 100, 0, 0, Math.PI * 2);
+  ctx.ellipse(camp.x, camp.y, 215, 150, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#77603c";
   ctx.beginPath();
-  ctx.ellipse(camp.x, camp.y, 110, 72, 0, 0, Math.PI * 2);
+  ctx.ellipse(camp.x, camp.y, 160, 108, 0, 0, Math.PI * 2);
   ctx.fill();
 }
 
 function drawMushroom(ctx, mushroom) {
   ctx.fillStyle = "#f2e3c2";
-  ctx.fillRect(mushroom.x - 3, mushroom.y - 2, 6, 8);
+  ctx.fillRect(mushroom.x - 4, mushroom.y - 2, 8, 12);
   ctx.fillStyle = "#c94f43";
   ctx.beginPath();
-  ctx.ellipse(mushroom.x, mushroom.y - 3, 10, 7, 0, Math.PI, Math.PI * 2);
+  ctx.ellipse(mushroom.x, mushroom.y - 4, 15, 10, 0, Math.PI, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.arc(mushroom.x - 3, mushroom.y - 6, 2, 0, Math.PI * 2);
-  ctx.arc(mushroom.x + 3, mushroom.y - 4, 1.6, 0, Math.PI * 2);
+  ctx.arc(mushroom.x - 5, mushroom.y - 8, 2.6, 0, Math.PI * 2);
+  ctx.arc(mushroom.x + 4, mushroom.y - 6, 2, 0, Math.PI * 2);
   ctx.fill();
 }
 

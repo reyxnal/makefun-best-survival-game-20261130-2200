@@ -37,13 +37,13 @@ export function nearestFirefly(flies, player, maxDistance) {
 
 export function drawFirefly(ctx, fly, nowSeconds) {
   const glow = 0.65 + 0.35 * Math.sin(nowSeconds * 3 + fly.phase);
-  ctx.fillStyle = "rgba(255, 230, 130, " + (0.25 * glow).toFixed(3) + ")";
+  ctx.fillStyle = "rgba(255, 230, 130, " + (0.3 * glow).toFixed(3) + ")";
   ctx.beginPath();
-  ctx.arc(fly.x, fly.y, 13, 0, Math.PI * 2);
+  ctx.arc(fly.x, fly.y, 19, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#ffe97a";
   ctx.beginPath();
-  ctx.arc(fly.x, fly.y, 3.4, 0, Math.PI * 2);
+  ctx.arc(fly.x, fly.y, 5, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -77,6 +77,10 @@ export function updateEmberMothCompanion(companion, player, moths, dtSeconds) {
 
 export function drawEmberMothCompanion(ctx, companion) {
   const flap = Math.sin(companion.wingPhase) * 0.55;
+  ctx.save();
+  ctx.translate(companion.x, companion.y);
+  ctx.scale(1.5, 1.5);
+  ctx.translate(-companion.x, -companion.y);
   ctx.fillStyle = "rgba(255, 170, 70, 0.22)";
   ctx.beginPath();
   ctx.arc(companion.x, companion.y, companion.alert ? 34 : 24, 0, Math.PI * 2);
@@ -95,10 +99,7 @@ export function drawEmberMothCompanion(ctx, companion) {
   ctx.arc(companion.x - 2.5, companion.y - 7, 1.8, 0, Math.PI * 2);
   ctx.arc(companion.x + 2.5, companion.y - 7, 1.8, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = companion.alert ? "#ffd166" : "#ffcf9e";
-  ctx.font = "bold 10px Verdana, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(companion.alert ? "EMBER-MOTH !" : "EMBER-MOTH", companion.x, companion.y - 24);
+  ctx.restore();
 }
 
 export function spawnShadowMoth(world, player) {
@@ -110,7 +111,8 @@ export function spawnShadowMoth(world, player) {
     wingPhase: Math.random() * Math.PI * 2,
     health: 2,
     biteCooldown: 0,
-    speed: 74 + world.day * 6,
+    // Later nights hunt faster: speed climbs steeply with the night number.
+    speed: 64 + world.day * 12,
   };
 }
 
@@ -191,17 +193,18 @@ export function shooNearestMoth(moths, player) {
     best.health -= 1;
     best.x += (best.x - player.x) * 0.6;
     best.y += (best.y - player.y) * 0.6;
-    return true;
+    // The caller checks health: a moth shooed to zero drops moth silk.
+    return best;
   }
-  return false;
+  return null;
 }
 
 export function drawShadowMoth(ctx, moth) {
   const flap = Math.sin(moth.wingPhase) * 0.5;
-  // Render 20% larger so the threat reads clearly at contact-sheet size.
+  // Rendered large so the threat is unmistakable at contact-sheet size.
   ctx.save();
   ctx.translate(moth.x, moth.y);
-  ctx.scale(1.2, 1.2);
+  ctx.scale(1.75, 1.75);
   ctx.translate(-moth.x, -moth.y);
   ctx.fillStyle = "rgba(0,0,0,0.35)";
   ctx.beginPath();
@@ -216,14 +219,15 @@ export function drawShadowMoth(ctx, moth) {
   ctx.beginPath();
   ctx.ellipse(moth.x, moth.y, 12, 19, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = "#8f7fc0";
+  ctx.beginPath();
+  ctx.arc(moth.x - 24, moth.y - 8 - flap * 8, 4, 0, Math.PI * 2);
+  ctx.arc(moth.x + 24, moth.y - 8 - flap * 8, 4, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = "#ff5147";
   ctx.beginPath();
-  ctx.arc(moth.x - 4.5, moth.y - 11, 3.2, 0, Math.PI * 2);
-  ctx.arc(moth.x + 4.5, moth.y - 11, 3.2, 0, Math.PI * 2);
+  ctx.arc(moth.x - 4.5, moth.y - 11, 3.6, 0, Math.PI * 2);
+  ctx.arc(moth.x + 4.5, moth.y - 11, 3.6, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = "#ffb3ad";
-  ctx.font = "bold 12px Verdana, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("SHADOW MOTH", moth.x, moth.y - 34);
   ctx.restore();
 }
